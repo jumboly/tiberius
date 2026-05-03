@@ -9,6 +9,8 @@ use tiberius::{IntoSql, Result, TokenRow};
 #[cfg(all(feature = "tds73", feature = "chrono"))]
 use chrono::DateTime;
 #[cfg(all(feature = "tds73", feature = "chrono"))]
+use chrono::NaiveDate;
+#[cfg(all(feature = "tds73", feature = "chrono"))]
 use chrono::NaiveDateTime;
 
 use runtimes_macro::test_on_runtimes;
@@ -217,4 +219,14 @@ test_bulk_type!(datetime2_7(
     "DATETIME2(7)",
     100,
     vec![DateTime::from_timestamp(1658524194, 123456789); 100].into_iter()
+));
+
+// PR #346 の Date encoding 修正に対する回帰テスト。
+// 修正前は `Daten` が COLMETADATA に length バイトを 1 個多めに書き出していたため、
+// 単独 DATE 列の bulk insert は通っても、後続列があると colid N で 4816 を踏んだ。
+#[cfg(all(feature = "tds73", feature = "chrono"))]
+test_bulk_type!(date(
+    "DATE",
+    100,
+    vec![NaiveDate::from_ymd_opt(2020, 4, 20).unwrap(); 100].into_iter()
 ));

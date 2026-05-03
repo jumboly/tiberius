@@ -70,11 +70,17 @@ impl Encode<BytesMut> for VarLenContext {
 
         // length
         match self.r#type {
+            // `date` (Daten) は固定 3 バイトの値型で COLMETADATA に length バイトを
+            // 持たない。元の実装では Timen/Datetime2 系と同じ分岐で 1 バイト書き出して
+            // いたが、これが BCP COLMETADATA を 1 バイト膨らませて後続列の
+            // type info を破壊し、SQL Server が `Invalid column type from bcp client
+            // for colid N` (error 4816) を返していた。Daten は length を書かないのが
+            // 正しい (TDS spec 2.2.5.4.3 の SCALELESS な fixed-width type 扱い)。
+            // 修正: prisma/tiberius PR #346 を v0.12.3 にバックポート。
             #[cfg(feature = "tds73")]
-            VarLenType::Daten
-            | VarLenType::Timen
-            | VarLenType::DatetimeOffsetn
-            | VarLenType::Datetime2 => {
+            VarLenType::Daten => {}
+            #[cfg(feature = "tds73")]
+            VarLenType::Timen | VarLenType::DatetimeOffsetn | VarLenType::Datetime2 => {
                 dst.put_u8(self.len() as u8);
             }
             VarLenType::Bitn
